@@ -43,6 +43,22 @@ returns `{ results: [...], page, per_page, has_next, message }`, or
 
 The original server-rendered page is still available at `/classic`.
 
+### Using it on your phone
+
+The scraper runs on your computer, so your phone has to connect to it over
+your Wi-Fi. `127.0.0.1` on a phone means the phone itself, which is why it
+won't work there.
+
+1. Run `python app.py --lan` on your computer.
+2. Open the "Staywell on your phone" address it prints (e.g.
+   `http://192.168.1.23:5000`) on a phone connected to the same Wi-Fi.
+3. If it won't load, allow Python through Windows Defender Firewall on
+   private networks.
+
+`--lan` turns Flask's debug mode off, because the debugger must never be
+reachable from other devices.
+
+
 ## How it works
 
 - `app.py` — Flask app: renders the form, handles the POST, calls the scraper.

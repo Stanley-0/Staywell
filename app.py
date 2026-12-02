@@ -160,6 +160,28 @@ def classic():
     )
 
 
+def _lan_ip():
+    """Best-guess LAN address of this computer, so a phone on the same Wi-Fi can connect."""
+    import socket
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        s.connect(("10.255.255.255", 1))  # no packets are sent
+        return s.getsockname()[0]
+    except OSError:
+        return "127.0.0.1"
+    finally:
+        s.close()
+
+
 if __name__ == "__main__":
-    # threaded so a slow scrape doesn't block page/asset requests
-    app.run(debug=True, threaded=True)
+    import sys
+    port = 5000
+    if "--lan" in sys.argv:
+        # Reachable from other devices on your Wi-Fi (e.g. your phone).
+        # Debug mode stays OFF here: Flask's debugger allows running code and
+        # must never be exposed to the network.
+        print(f"\n  Staywell on your phone: http://{_lan_ip()}:{port}  (same Wi-Fi)\n")
+        app.run(host="0.0.0.0", port=port, debug=False, threaded=True)
+    else:
+        # Local only (this computer); debug on for development.
+        app.run(port=port, debug=True, threaded=True)

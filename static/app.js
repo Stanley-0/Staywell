@@ -99,8 +99,15 @@ async function runSearch(page) {
   geocode(q.location);
 
   try {
-    const res = await fetch(`/api/search?${params}`, { signal: controller.signal });
-    const data = await res.json().catch(() => ({}));
+    let res;
+    try {
+      res = await fetch(`/api/search?${params}`, { signal: controller.signal });
+    } catch (netErr) {
+      if (netErr.name === 'AbortError') throw netErr;
+      throw new Error("Can't reach the Staywell server. Make sure python app.py is running on your computer and that this device is on the same Wi-Fi.");
+    }
+    const data = await res.json().catch(() => null);
+    if (!data) throw new Error(`The search server didn't answer (status ${res.status}). Open the site from the address python app.py prints, not from a static host like GitHub Pages.`);
     if (!res.ok || data.error) throw new Error(data.error || `Server returned ${res.status}`);
     renderResults(data);
   } catch (err) {
