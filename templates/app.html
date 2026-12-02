@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Staywell — find your next stay</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=Work+Sans:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
+<script type="importmap">
+  { "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  } }
+</script>
+</head>
+<body>
+  <header class="topbar">
+    <span class="mark">Staywell</span>
+    <span class="topbar-note">Live from booking.com</span>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="hero-copy">
+        <h1>Find your next stay.</h1>
+        <p class="subtitle">Tell the bot where you're going, who's coming and how long you'll stay. It searches booking.com and brings the prices back here.</p>
+
+        <form id="searchForm" class="search-card" novalidate>
+          <div class="field field--wide">
+            <label for="location">Where to?</label>
+            <input type="text" id="location" name="location" placeholder="e.g. Accra, Ghana" autocomplete="off" required>
+          </div>
+
+          <div class="field">
+            <label for="days">Nights</label>
+            <div class="stepper" data-min="1" data-max="30">
+              <button type="button" class="step" data-dir="-1" aria-label="Fewer nights">−</button>
+              <input type="number" id="days" name="days" min="1" max="30" value="3" inputmode="numeric">
+              <button type="button" class="step" data-dir="1" aria-label="More nights">+</button>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="people">Guests</label>
+            <div class="stepper" data-min="1" data-max="20">
+              <button type="button" class="step" data-dir="-1" aria-label="Fewer guests">−</button>
+              <input type="number" id="people" name="people" min="1" max="20" value="2" inputmode="numeric">
+              <button type="button" class="step" data-dir="1" aria-label="More guests">+</button>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="rooms">Rooms</label>
+            <div class="stepper" data-min="1" data-max="10">
+              <button type="button" class="step" data-dir="-1" aria-label="Fewer rooms">−</button>
+              <input type="number" id="rooms" name="rooms" min="1" max="10" value="1" inputmode="numeric">
+              <button type="button" class="step" data-dir="1" aria-label="More rooms">+</button>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="currency">Currency</label>
+            <select id="currency" name="currency">
+              {% for c in currencies %}
+                <option value="{{ c }}" {% if c == default_currency %}selected{% endif %}>{{ c }}</option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div class="field field--wide">
+            <label for="sort_by">Sort by</label>
+            <select id="sort_by" name="sort_by">
+              {% for key, label in sort_labels.items() %}
+                <option value="{{ key }}">{{ label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <p class="form-error" id="formError" role="alert" hidden></p>
+
+          <button type="submit" class="search-btn" id="searchBtn">
+            <span class="btn-label">Search stays</span>
+          </button>
+        </form>
+      </div>
+
+      <div class="hero-globe" aria-hidden="true">
+        <canvas id="globe"></canvas>
+        <p class="globe-caption" id="globeCaption">Drag to spin</p>
+      </div>
+    </section>
+
+    <section class="results" id="results" hidden>
+      <div class="results-head">
+        <div>
+          <h2 id="resultsTitle"></h2>
+          <p class="results-meta" id="resultsMeta"></p>
+        </div>
+        <p class="results-note">Price per night is the total divided by the number of nights.</p>
+      </div>
+
+      <div class="status" id="status" hidden>
+        <div class="spinner"></div>
+        <p id="statusText">Opening booking.com…</p>
+      </div>
+
+      <div class="notice" id="notice" hidden></div>
+
+      <ol class="stay-grid" id="stayGrid"></ol>
+
+      <nav class="pager" id="pager" hidden aria-label="Result pages">
+        <button type="button" class="pager-btn" id="prevBtn">← Previous</button>
+        <span class="pager-current" id="pageLabel"></span>
+        <button type="button" class="pager-btn" id="nextBtn">Next →</button>
+      </nav>
+    </section>
+  </main>
+
+  <!-- Map drawer -->
+  <div class="drawer-backdrop" id="drawerBackdrop" hidden></div>
+  <aside class="drawer" id="drawer" aria-hidden="true" aria-labelledby="drawerTitle" role="dialog">
+    <button type="button" class="drawer-close" id="drawerClose" aria-label="Close">×</button>
+    <div class="drawer-map"><iframe id="drawerMap" title="Map" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe></div>
+    <div class="drawer-body">
+      <p class="drawer-kicker" id="drawerRating"></p>
+      <h3 id="drawerTitle"></h3>
+      <p class="drawer-loc" id="drawerLoc"></p>
+      <dl class="drawer-prices">
+        <div><dt>Per night</dt><dd id="drawerNight"></dd></div>
+        <div><dt id="drawerStayLabel">Whole stay</dt><dd id="drawerTotal"></dd></div>
+      </dl>
+      <div class="drawer-actions">
+        <a id="drawerMapsLink" target="_blank" rel="noopener noreferrer">Open in Google Maps</a>
+        <a id="drawerBookingLink" target="_blank" rel="noopener noreferrer">Find on booking.com</a>
+      </div>
+    </div>
+  </aside>
+
+  <template id="stayTemplate">
+    <li class="stay">
+      <button type="button" class="stay-btn">
+        <div class="stay-top">
+          <span class="stay-rank"></span>
+          <span class="stay-rating"></span>
+        </div>
+        <p class="stay-name"></p>
+        <p class="stay-loc"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7Zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5Z"/></svg><span></span></p>
+        <div class="stay-prices">
+          <div><span class="label">Per night</span><span class="night"></span></div>
+          <div class="right"><span class="label stay-label"></span><span class="total"></span></div>
+        </div>
+        <span class="stay-cta">View on map →</span>
+      </button>
+    </li>
+  </template>
+
+  <script type="module" src="{{ url_for('static', filename='globe.js') }}"></script>
+  <script type="module" src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>

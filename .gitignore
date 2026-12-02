@@ -1,0 +1,13 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.env
+
+# Local / tool output
+Claude outputs/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
