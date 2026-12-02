@@ -65,6 +65,36 @@ class AccommodationResult:
         return asdict(self)
 
 
+def _start_chrome(options):
+    """
+    Start Chrome, trying three ways to find a matching chromedriver:
+      1. CHROMEDRIVER_PATH env var, if you point it at a chromedriver.exe yourself
+      2. Selenium Manager (built into Selenium; downloads the driver automatically)
+      3. webdriver-manager (fallback download, cached in ~/.wdm)
+    """
+    import os
+    from selenium.webdriver.chrome.service import Service
+
+    path = os.environ.get("CHROMEDRIVER_PATH")
+    if path:
+        return webdriver.Chrome(service=Service(path), options=options)
+
+    try:
+        return webdriver.Chrome(options=options)
+    except Exception as first_error:
+        try:
+            from webdriver_manager.chrome import ChromeDriverManager
+            return webdriver.Chrome(service=Service(ChromeDriverManager().install()), options=options)
+        except Exception as second_error:
+            raise RuntimeError(
+                "Couldn't start Chrome. Check that Google Chrome is installed, run "
+                "'pip install -U selenium webdriver-manager', and make sure this computer "
+                "can reach the internet to download chromedriver. "
+                f"(Selenium Manager: {first_error.__class__.__name__}; "
+                f"webdriver-manager: {second_error})"
+            ) from second_error
+
+
 def _build_driver(headless: bool = True):
     options = Options()
     options.page_load_strategy = "eager"
@@ -84,7 +114,7 @@ def _build_driver(headless: bool = True):
     # Reduce obvious automation fingerprints
     options.add_experimental_option("excludeSwitches", ["enable-automation"])
     options.add_experimental_option("useAutomationExtension", False)
-    driver = webdriver.Chrome(options=options)
+    driver = _start_chrome(options)
     driver.execute_cdp_cmd(
         "Page.addScriptToEvaluateOnNewDocument",
         {"source": "Object.defineProperty(navigator, 'webdriver', {get: () => undefined})"},
